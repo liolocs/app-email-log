@@ -176,9 +176,9 @@ export async function listDomains(ctx: PluginContext): Promise<string[]> {
 }
 
 async function readStateValue(ctx: PluginContext, key: string): Promise<string | null> {
-	const row = await database(ctx).prepare("SELECT value FROM email_log_state WHERE key = ?").bind(key).first<{ value: string }>();
+	const row = await database(ctx).prepare("SELECT state_value FROM email_log_state WHERE state_key = ?").bind(key).first<{ state_value: string }>();
 
-	return row?.value ?? null;
+	return row?.state_value ?? null;
 }
 
 async function writeStateValue(ctx: PluginContext, key: string, value: string): Promise<void> {
@@ -187,12 +187,12 @@ async function writeStateValue(ctx: PluginContext, key: string, value: string): 
 	const existing = await readStateValue(ctx, key);
 
 	if (existing === null) {
-		await db.prepare("INSERT INTO email_log_state (key, value, updated_at) VALUES (?, ?, ?)").bind(key, value, now).run();
+		await db.prepare("INSERT INTO email_log_state (state_key, state_value, updated_at) VALUES (?, ?, ?)").bind(key, value, now).run();
 
 		return;
 	}
 
-	await db.prepare("UPDATE email_log_state SET value = ?, updated_at = ? WHERE key = ?").bind(value, now, key).run();
+	await db.prepare("UPDATE email_log_state SET state_value = ?, updated_at = ? WHERE state_key = ?").bind(value, now, key).run();
 }
 
 export async function readPullState(ctx: PluginContext): Promise<PullState> {

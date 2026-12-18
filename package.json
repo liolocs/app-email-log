@@ -1,6 +1,6 @@
 {
 	"name": "@mailflare/plugin-app-email-log",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"private": true,
 	"type": "module",
 	"exports": {
@@ -16,15 +16,20 @@
 		"requires": {},
 		"uses": {},
 		"mailflare": ">=0.5.0",
-		"capabilities": ["tables", "settings", "http"],
-		"tables": ["email_log_events", "email_log_messages", "email_log_state"],
+		"capabilities": [
+			"tables",
+			"settings",
+			"http"
+		],
 		"app": {
 			"href": "/email-log",
 			"menu": true,
 			"order": 80,
 			"icon": "icon.png",
 			"routes": [],
-			"pages": ["/email-log"]
+			"pages": [
+				"/email-log"
+			]
 		},
 		"sdk": "^1.0.0",
 		"isolated": true,
