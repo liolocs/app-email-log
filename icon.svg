@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8fc0"/>
+      <stop offset="0.55" stop-color="#f0407f"/>
+      <stop offset="1" stop-color="#c8175a"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd0e4"/>
+      <stop offset="1" stop-color="#9e0f45"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="1" r="0.75">
+      <stop offset="0" stop-color="#ffb3d3" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffb3d3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffe3ee"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6df29a"/><stop offset="1" stop-color="#12a94f"/></linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f08a00"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#d81f2d"/></linearGradient>
+    <clipPath id="card"><rect x="20" y="20" width="216" height="216" rx="58"/></clipPath>
+  </defs>
+
+  <rect x="20" y="24" width="216" height="216" rx="58" fill="#7a0a37" opacity="0.28"/>
+  <rect x="20" y="20" width="216" height="216" rx="58" fill="url(#rim)"/>
+  <rect x="26" y="26" width="204" height="204" rx="52" fill="url(#body)"/>
+  <rect x="26" y="26" width="204" height="204" rx="52" fill="url(#glow)"/>
+  <g clip-path="url(#card)">
+    <ellipse cx="128" cy="30" rx="118" ry="70" fill="url(#gloss)"/>
+  </g>
+  <rect x="26.5" y="26.5" width="203" height="203" rx="51.5" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+
+  <g>
+    <rect x="52" y="70" width="152" height="36" rx="18" fill="#8d1040" opacity="0.30" transform="translate(0 4)"/>
+    <rect x="52" y="70" width="152" height="36" rx="18" fill="url(#pill)"/>
+    <circle cx="76" cy="88" r="11" fill="url(#green)"/>
+    <ellipse cx="73" cy="83.5" rx="5" ry="3" fill="#fff" opacity="0.7"/>
+    <rect x="98" y="83" width="86" height="10" rx="5" fill="#f2b2cb"/>
+
+    <rect x="52" y="110" width="152" height="36" rx="18" fill="#8d1040" opacity="0.30" transform="translate(0 4)"/>
+    <rect x="52" y="110" width="152" height="36" rx="18" fill="url(#pill)"/>
+    <circle cx="76" cy="128" r="11" fill="url(#amber)"/>
+    <ellipse cx="73" cy="123.5" rx="5" ry="3" fill="#fff" opacity="0.7"/>
+    <rect x="98" y="123" width="64" height="10" rx="5" fill="#f2b2cb"/>
+
+    <rect x="52" y="150" width="152" height="36" rx="18" fill="#8d1040" opacity="0.30" transform="translate(0 4)"/>
+    <rect x="52" y="150" width="152" height="36" rx="18" fill="url(#pill)"/>
+    <circle cx="76" cy="168" r="11" fill="url(#red)"/>
+    <ellipse cx="73" cy="163.5" rx="5" ry="3" fill="#fff" opacity="0.7"/>
+    <rect x="98" y="163" width="76" height="10" rx="5" fill="#f2b2cb"/>
+  </g>
+</svg>

@@ -28,6 +28,17 @@ const listEmails: PluginRoute = {
 	},
 };
 
+const readSettings: PluginRoute = {
+	method: "GET",
+	path: "settings",
+	permission: "primary",
+	handler: async (_input, ctx) => {
+		const [settings, state] = await Promise.all([ctx.settings!.get(), readPullState(ctx)]);
+
+		return Response.json({ settings: readSettingsView(settings), state });
+	},
+};
+
 const saveSettings: PluginRoute = {
 	method: "PUT",
 	path: "settings",
@@ -45,4 +56,4 @@ const saveSettings: PluginRoute = {
 	},
 };
 
-export const routes: PluginRoute[] = [listEmails, saveSettings];
+export const routes: PluginRoute[] = [listEmails, readSettings, saveSettings];

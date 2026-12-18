@@ -6,12 +6,6 @@
 		"filter.domain": "Sending domain",
 		"filter.search": "Search recipient or subject",
 		"filter.all": "All",
-		"column.time": "Updated",
-		"column.status": "Status",
-		"column.recipient": "Recipient",
-		"column.subject": "Subject",
-		"column.sender": "From",
-		"column.detail": "Detail",
 		"status.delivered": "Delivered",
 		"status.deferred": "Retrying",
 		"status.bounced": "Bounced",
@@ -27,7 +21,6 @@
 		"page": "Page {page} of {pages}",
 		"previous": "Previous",
 		"next": "Next",
-		"settings.open": "Settings",
 		"settings.title": "Queue connection",
 		"settings.description": "The queue that receives the Email Sending events, and the token Mailflare uses to read it.",
 		"settings.accountId": "Cloudflare account ID",
@@ -37,6 +30,11 @@
 		"settings.retentionDays": "Days to keep the log",
 		"settings.save": "Save",
 		"settings.saved": "Saved. The next pull uses these settings.",
-		"settings.invalid": "Check the values: IDs are letters and digits, the token has no spaces, retention is 7 to 730 days."
+		"settings.invalid": "Check the values: IDs are letters and digits, the token has no spaces, retention is 7 to 730 days.",
+		"nav.all": "All emails",
+		"nav.settings": "Settings",
+		"noSubject": "(no subject)",
+		"setup.prompt": "Connect the Cloudflare queue to start collecting emails.",
+		"setup.link": "Open settings"
 	}
 }

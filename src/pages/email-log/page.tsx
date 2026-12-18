@@ -1,116 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, EmptyState, Input, Label, PageHeader, Select, SkeletonRows, Table, apiFetch, cn, translate, useLanguage } from "@mailflare/plugin-sdk/ui";
-import strings from "../../strings.json";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { HeaderSearch } from "@mailflare/plugin-sdk/host/components/header-search";
+import { Alert, Button, EmptyState, Select, SkeletonRows, apiFetch } from "@mailflare/plugin-sdk/ui";
+import { StatusPill } from "../status-pill";
+import type { EmailLogResponse } from "../types";
+import { useStrings } from "../use-strings";
 
-interface MessageRow {
-	messageId: string;
-	recipient: string;
-	sender: string;
-	subject: string;
-	domain: string;
-	status: string;
-	smtpCode: string | null;
-	reason: string | null;
-	updatedAt: string;
-}
-
-interface PullState {
-	lastPullAt: string | null;
-	lastError: string | null;
-	backlog: number;
-}
-
-interface SettingsView {
-	accountId: string;
-	queueId: string;
-	retentionDays: number;
-	hasToken: boolean;
-}
-
-interface EmailLogResponse {
-	settings: SettingsView;
-	messages: MessageRow[];
-	total: number;
-	page: number;
-	pageSize: number;
-	domains: string[];
-	state: PullState;
-}
-
-const STATUSES = ["delivered", "deferred", "bounced", "failed", "rejected", "complained"] as const;
 const SEARCH_DEBOUNCE_MS = 300;
+const REFRESH_INTERVAL_MS = 30_000;
 
-const STATUS_TONE: Record<string, string> = {
-	delivered: "bg-green-600/10 text-green-800",
-	deferred: "bg-warning-tint text-warning",
-	bounced: "bg-danger-tint text-danger-strong",
-	failed: "bg-danger-tint text-danger-strong",
-	rejected: "bg-danger-tint text-danger-strong",
-	complained: "bg-danger-tint text-danger-strong",
-};
-
-function SettingsForm({ settings, t, onSaved }: { settings: SettingsView; t: (key: string) => string; onSaved: () => void }) {
-	const [accountId, setAccountId] = useState(settings.accountId);
-	const [queueId, setQueueId] = useState(settings.queueId);
-	const [apiToken, setApiToken] = useState("");
-	const [retentionDays, setRetentionDays] = useState(String(settings.retentionDays));
-	const [outcome, setOutcome] = useState<"saved" | "invalid" | null>(null);
-
-	const save = async () => {
-		const response = await apiFetch("/api/plugins/app-email-log/settings", {
-			method: "PUT",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ accountId, queueId, apiToken, retentionDays: Number(retentionDays) }),
-		});
-
-		setOutcome(response.ok ? "saved" : "invalid");
-
-		if (response.ok) {
-			setApiToken("");
-			onSaved();
-		}
-	};
-
-	return (
-		<form
-			className="flex flex-col gap-4 rounded-3xl bg-surface p-6"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void save();
-			}}
-		>
-			<div>
-				<h2 className="text-base font-medium text-fg">{t("settings.title")}</h2>
-				<p className="mt-1 text-sm text-fg-muted">{t("settings.description")}</p>
-			</div>
-			<div className="grid gap-4 md:grid-cols-2">
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="email-log-account">{t("settings.accountId")}</Label>
-					<Input id="email-log-account" value={accountId} onChange={(event) => setAccountId(event.target.value)} autoComplete="off" />
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="email-log-queue">{t("settings.queueId")}</Label>
-					<Input id="email-log-queue" value={queueId} onChange={(event) => setQueueId(event.target.value)} autoComplete="off" />
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="email-log-token">{t("settings.apiToken")}</Label>
-					<Input id="email-log-token" type="password" value={apiToken} placeholder={settings.hasToken ? t("settings.apiTokenSet") : ""} onChange={(event) => setApiToken(event.target.value)} autoComplete="off" />
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="email-log-retention">{t("settings.retentionDays")}</Label>
-					<Input id="email-log-retention" type="number" min={7} max={730} value={retentionDays} onChange={(event) => setRetentionDays(event.target.value)} />
-				</div>
-			</div>
-			{outcome === "invalid" && <Alert tone="danger" role="alert">{t("settings.invalid")}</Alert>}
-			{outcome === "saved" && <Alert tone="success" role="status">{t("settings.saved")}</Alert>}
-			<div>
-				<Button type="submit">{t("settings.save")}</Button>
-			</div>
-		</form>
-	);
-}
+const subscribeToHeaderSlot = () => () => undefined;
+const readHeaderSlot = () => document.getElementById("email-log-header-slot");
+const readServerHeaderSlot = () => null;
 
 function useDebounced<Value>(value: Value, delayMs: number): Value {
 	const [debounced, setDebounced] = useState(value);
@@ -124,18 +29,34 @@ function useDebounced<Value>(value: Value, delayMs: number): Value {
 	return debounced;
 }
 
-export default function EmailLogPage() {
-	const { locale } = useLanguage();
-	const t = useCallback((key: string, values?: Record<string, string | number>) => translate(strings, locale, key, values), [locale]);
-	const [status, setStatus] = useState("");
+function useRefreshTick(intervalMs: number): number {
+	const [tick, setTick] = useState(0);
+
+	useEffect(() => {
+		const timer = setInterval(() => {
+			if (!document.hidden) setTick((current) => current + 1);
+		}, intervalMs);
+
+		return () => clearInterval(timer);
+	}, [intervalMs]);
+
+	return tick;
+}
+
+function EmailLogList() {
+	const { t, locale } = useStrings();
+	const router = useRouter();
+	const status = useSearchParams().get("status") ?? "";
+	const headerTarget = useSyncExternalStore(subscribeToHeaderSlot, readHeaderSlot, readServerHeaderSlot);
 	const [domain, setDomain] = useState("");
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
 	const [data, setData] = useState<EmailLogResponse | null>(null);
 	const [failed, setFailed] = useState(false);
-	const [showSettings, setShowSettings] = useState(false);
-	const [reloadCount, setReloadCount] = useState(0);
 	const debouncedSearch = useDebounced(search, SEARCH_DEBOUNCE_MS);
+	const refreshTick = useRefreshTick(REFRESH_INTERVAL_MS);
+
+	useEffect(() => setPage(1), [status, domain, debouncedSearch]);
 
 	useEffect(() => {
 		let active = true;
@@ -156,75 +77,82 @@ export default function EmailLogPage() {
 		return () => {
 			active = false;
 		};
-	}, [status, domain, debouncedSearch, page, reloadCount]);
+	}, [status, domain, debouncedSearch, page, refreshTick]);
 
 	const pages = data ? Math.max(Math.ceil(data.total / data.pageSize), 1) : 1;
-	const resetPage = <Value,>(setter: (value: Value) => void) => (value: Value) => {
-		setter(value);
-		setPage(1);
-	};
+	const notConnected = data !== null && !data.settings.hasToken;
+	const formatTime = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 
 	return (
-		<div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
-			<div className="flex items-start justify-between gap-4">
-				<PageHeader title={t("title")} description={t("description")} />
-				<Button variant="outline" onClick={() => setShowSettings((open) => !open)}>{t("settings.open")}</Button>
-			</div>
-			{data && (showSettings || !data.settings.hasToken || !data.settings.queueId || !data.settings.accountId) && (
-				<SettingsForm key={reloadCount} settings={data.settings} t={t} onSaved={() => setReloadCount((count) => count + 1)} />
-			)}
-			{data?.state.lastError && <Alert tone="danger" role="alert">{t("pull.error", { message: data.state.lastError })}</Alert>}
-			{failed && <Alert tone="danger" role="alert">{t("loadError")}</Alert>}
-			<div className="flex flex-wrap items-end gap-3">
-				<Input className="max-w-xs" placeholder={t("filter.search")} aria-label={t("filter.search")} value={search} onChange={(event) => resetPage(setSearch)(event.target.value)} />
-				<Select aria-label={t("filter.status")} value={status} onChange={(event) => resetPage(setStatus)(event.target.value)} containerClassName="w-48">
-					<option value="">{t("filter.status")}: {t("filter.all")}</option>
-					{STATUSES.map((value) => <option key={value} value={value}>{t(`status.${value}`)}</option>)}
-				</Select>
-				<Select aria-label={t("filter.domain")} value={domain} onChange={(event) => resetPage(setDomain)(event.target.value)} containerClassName="w-56">
-					<option value="">{t("filter.domain")}: {t("filter.all")}</option>
-					{data?.domains.map((value) => <option key={value} value={value}>{value}</option>)}
-				</Select>
-				<p className="ml-auto text-xs text-fg-muted">
-					{data?.state.lastPullAt ? t("pull.last", { date: new Date(data.state.lastPullAt).toLocaleString(locale) }) : t("pull.never")}
-					{data && data.state.backlog > 0 ? ` · ${t("pull.backlog", { count: data.state.backlog })}` : ""}
-				</p>
-			</div>
-			{!data && !failed && <SkeletonRows />}
-			{data && data.messages.length === 0 && <EmptyState>{t("empty")}</EmptyState>}
-			{data && data.messages.length > 0 && (
-				<Table>
-					<thead>
-						<tr>
-							<th>{t("column.time")}</th>
-							<th>{t("column.status")}</th>
-							<th>{t("column.recipient")}</th>
-							<th>{t("column.subject")}</th>
-							<th>{t("column.sender")}</th>
-							<th>{t("column.detail")}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{data.messages.map((message) => (
-							<tr key={`${message.messageId}|${message.recipient}`}>
-								<td className="whitespace-nowrap">{new Date(message.updatedAt).toLocaleString(locale)}</td>
-								<td><Badge variant="outline" className={cn(STATUS_TONE[message.status])}>{t(`status.${message.status}`)}</Badge></td>
-								<td className="break-all">{message.recipient}</td>
-								<td className="max-w-xs truncate" title={message.subject}>{message.subject}</td>
-								<td className="break-all">{message.sender}</td>
-								<td className="max-w-xs truncate text-fg-muted" title={message.reason ?? undefined}>{[message.smtpCode, message.reason].filter(Boolean).join(" · ")}</td>
-							</tr>
-						))}
-					</tbody>
-				</Table>
-			)}
-			{data && pages > 1 && (
-				<div className="flex items-center justify-end gap-3 text-sm text-fg-muted">
-					<Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("previous")}</Button>
-					<span>{t("page", { page, pages })}</span>
-					<Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("next")}</Button>
+		<>
+			{headerTarget && createPortal(<HeaderSearch value={search} onChange={setSearch} label={t("filter.search")} placeholder={t("filter.search")} formClassName="max-w-2xl" />, headerTarget)}
+			<div className="flex h-full min-h-0 flex-col rounded-t-3xl bg-white">
+				<div className="flex min-h-[4.25rem] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-3">
+					<div className="min-w-0">
+						<h1 className="text-xl font-normal text-neutral-800 max-md:text-lg">{status ? t(`status.${status}`) : t("title")}</h1>
+						{data && (
+							<p className="text-xs text-neutral-500">
+								{data.state.lastPullAt ? t("pull.last", { date: formatTime(data.state.lastPullAt) }) : t("pull.never")}
+								{data.state.backlog > 0 ? ` · ${t("pull.backlog", { count: data.state.backlog })}` : ""}
+							</p>
+						)}
+					</div>
+					{data && data.domains.length > 1 && (
+						<Select aria-label={t("filter.domain")} value={domain} onChange={(event) => setDomain(event.target.value)} containerClassName="w-56">
+							<option value="">{t("filter.domain")}: {t("filter.all")}</option>
+							{data.domains.map((value) => <option key={value} value={value}>{value}</option>)}
+						</Select>
+					)}
 				</div>
-			)}
-		</div>
+				<div className="min-h-0 flex-1 overflow-y-auto">
+					{(failed || data?.state.lastError) && (
+						<div className="px-5 pt-4">
+							<Alert tone="danger" role="alert">{failed ? t("loadError") : t("pull.error", { message: data?.state.lastError ?? "" })}</Alert>
+						</div>
+					)}
+					{notConnected && (
+						<div className="px-5 pt-4">
+							<Alert tone="warning" role="status">
+								{t("setup.prompt")} <Link href="/email-log/settings" className="font-medium underline">{t("setup.link")}</Link>
+							</Alert>
+						</div>
+					)}
+					{!data && !failed && <div className="p-5"><SkeletonRows /></div>}
+					{data && data.messages.length === 0 && !notConnected && <EmptyState>{t("empty")}</EmptyState>}
+					{data && data.messages.length > 0 && (
+						<ul className="divide-y divide-neutral-100">
+							{data.messages.map((message) => (
+								<li key={`${message.messageId}|${message.recipient}`} className="grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-4 px-5 py-3 hover:bg-neutral-50 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1">
+									<StatusPill status={message.status} />
+									<div className="min-w-0 max-md:col-span-2 max-md:row-start-2">
+										<p className="truncate text-sm font-medium text-neutral-900">{message.recipient}</p>
+										<p className="truncate text-sm text-neutral-600" title={message.subject}>{message.subject || t("noSubject")}</p>
+										<p className="truncate text-xs text-neutral-500" title={message.reason ?? undefined}>
+											{[message.sender, message.smtpCode, message.reason].filter(Boolean).join(" · ")}
+										</p>
+									</div>
+									<time dateTime={message.updatedAt} className="whitespace-nowrap text-xs text-neutral-500 max-md:row-start-1 max-md:justify-self-end">{formatTime(message.updatedAt)}</time>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+				{data && pages > 1 && (
+					<div className="flex shrink-0 items-center justify-end gap-3 border-t border-neutral-200 px-5 py-3 text-sm text-neutral-600">
+						<Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("previous")}</Button>
+						<span>{t("page", { page, pages })}</span>
+						<Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("next")}</Button>
+					</div>
+				)}
+			</div>
+		</>
+	);
+}
+
+export default function EmailLogPage() {
+	return (
+		<Suspense fallback={null}>
+			<EmailLogList />
+		</Suspense>
 	);
 }
